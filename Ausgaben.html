@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Monatsfinanzen Rechner</title>
+<style>
+  body { font-family: Arial; padding: 15px; max-width: 600px; margin: auto; background-color: #f9f9f9; }
+  h2, h3 { text-align: center; }
+
+  input { 
+    font-size: 22px; 
+    padding: 12px; 
+    margin: 10px 0 25px 0; 
+    width: 100%; 
+    border-radius: 8px; 
+    border: 1px solid #ccc; 
+    box-sizing: border-box;
+  }
+
+  select { 
+    font-size: 20px; 
+    padding: 12px; 
+    margin: 10px 0; 
+    width: 100%; 
+    border-radius: 8px; 
+    box-sizing: border-box;
+  }
+
+  button { 
+    font-size: 20px; 
+    padding: 12px; 
+    margin: 10px 0; 
+    width: 100%; 
+    border-radius: 8px; 
+    cursor: pointer; 
+    border: none; 
+    color: white;
+  }
+  #btnAusgabe { background-color: #e74c3c; } /* rot */
+  #btnEinnahme { background-color: #27ae60; } /* grün */
+  button:hover { opacity: 0.9; }
+
+  #gesamt { 
+    font-size: 34px; 
+    font-weight: bold; 
+    text-align: center; 
+    margin: 25px 0; 
+  }
+
+  ul { 
+    padding-left: 20px; 
+    max-height: 300px; 
+    overflow-y: auto; 
+    margin-bottom: 50px; 
+  }
+
+  li { 
+    margin-bottom: 10px; 
+    display: flex; 
+    justify-content: space-between; 
+    align-items: center; 
+    word-break: break-word;
+  }
+
+  .betrag { margin-right: 10px; font-weight: bold; }
+  .ausgabe { color: red; }
+  .einnahme { color: green; }
+
+  .loeschen { 
+    background-color: #cc0000; 
+    color: white; 
+    border: none; 
+    padding: 2px 3px; 
+    font-size: 12px; 
+    cursor: pointer; 
+    border-radius: 3px; 
+  }
+
+  .kategorie-label { font-weight: bold; margin-top: 5px; }
+</style>
+</head>
+<body>
+
+<h2>Monatsfinanzen Rechner</h2>
+
+<input id="betrag" type="number" placeholder="Betrag eingeben">
+
+<button id="btnAusgabe">Ausgabe hinzufügen</button>
+<label class="kategorie-label">Kategorie für Ausgabe:</label>
+<select id="kategorieAusgabe">
+  <option value="Allgemein">Allgemein</option>
+  <option value="Lebensmittel">Lebensmittel</option>
+  <option value="Kleidung">Kleidung</option>
+  <option value="Transport">Transport</option>
+  <option value="Unterhaltung">Unterhaltung</option>
+  <option value="Sonstiges">Sonstiges</option>
+</select>
+
+<button id="btnEinnahme">Einnahme hinzufügen</button>
+<label class="kategorie-label">Kategorie für Einnahme:</label>
+<select id="kategorieEinnahme">
+  <option value="Gehalt">Gehalt</option>
+  <option value="Nebenjob">Nebenjob</option>
+  <option value="Geschenke">Geschenke</option>
+  <option value="Sonstiges">Sonstiges</option>
+</select>
+
+<h3>Monats-Report</h3>
+<select id="monat" onchange="updateDisplay()"></select>
+<p id="gesamt">Ausgaben: 0 €</p>
+
+<ul id="liste"></ul>
+
+<script>
+let ausgabenMonat = JSON.parse(localStorage.getItem("ausgabenMonat")) || {};
+
+function aktuellerMonat() {
+  let d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0");
+}
+
+function heutigesDatum() {
+  let d = new Date();
+  return String(d.getDate()).padStart(2,"0") + "." +
+         String(d.getMonth()+1).padStart(2,"0") + "." +
+         d.getFullYear();
+}
+
+function addExpense(istAusgabe) {
+  let input = document.getElementById("betrag");
+  let betrag = parseFloat(input.value);
+  if (isNaN(betrag) || betrag <= 0) {
+    alert("Bitte eine gültige Zahl eingeben!");
+    return;
+  }
+
+  let kategorie = istAusgabe ? document.getElementById("kategorieAusgabe").value
+                              : document.getElementById("kategorieEinnahme").value;
+
+  if (!istAusgabe) betrag = -betrag;
+
+  let monat = aktuellerMonat();
+  if (!ausgabenMonat[monat]) ausgabenMonat[monat] = [];
+  ausgabenMonat[monat].push({ betrag: betrag, datum: heutigesDatum(), kategorie: kategorie });
+  localStorage.setItem("ausgabenMonat", JSON.stringify(ausgabenMonat));
+
+  input.value = "";
+  document.getElementById("kategorieAusgabe").value = "Allgemein";
+  document.getElementById("kategorieEinnahme").value = "Gehalt";
+
+  populateMonthSelect();
+  updateDisplay();
+}
+
+// Chrome / iPhone kompatible Buttons
+document.addEventListener("DOMContentLoaded", function() {
+  document.getElementById("btnAusgabe").addEventListener("click", () => addExpense(true));
+  document.getElementById("btnEinnahme").addEventListener("click", () => addExpense(false));
+
+  populateMonthSelect();
+  updateDisplay();
+});
+
+function populateMonthSelect() {
+  let select = document.getElementById("monat");
+  let monate = Object.keys(ausgabenMonat).sort().reverse();
+  select.innerHTML = "";
+  monate.forEach(monat => {
+    let option = document.createElement("option");
+    option.value = monat;
+    option.text = monat;
+    select.appendChild(option);
+  });
+  if (!select.value) select.value = aktuellerMonat();
+}
+
+function updateDisplay() {
+  let select = document.getElementById("monat");
+  let monat = select.value;
+  let liste = document.getElementById("liste");
+  liste.innerHTML = "";
+  let total = 0;
+  if (ausgabenMonat[monat]) {
+    ausgabenMonat[monat].forEach((item, index) => {
+      total += item.betrag;
+      let li = document.createElement("li");
+      let text = document.createElement("span");
+      let art = item.betrag >= 0 ? "Ausgabe" : "Einnahme";
+      text.textContent = ${art} (${item.kategorie}): ${Math.abs(item.betrag).toFixed(2)} € am ${item.datum};
+      text.className = "betrag " + (item.betrag >= 0 ? "ausgabe" : "einnahme");
+      li.appendChild(text);
+
+      let btn = document.createElement("button");
+      btn.textContent = "Löschen";
+      btn.className = "loeschen";
+      btn.onclick = () => { deleteEntry(monat, index); };
+      li.appendChild(btn);
+
+      liste.appendChild(li);
+    });
+  }
+
+  let gesamtElement = document.getElementById("gesamt");
+  gesamtElement.textContent = "Ausgaben: " + total.toFixed(2) + " €";
+  gesamtElement.style.color = total >= 0 ? "red" : "green";
+}
+
+function deleteEntry(monat, index) {
+  if (confirm("Eintrag wirklich löschen?")) {
+    ausgabenMonat[monat].splice(index, 1);
+    if (ausgabenMonat[monat].length === 0) delete ausgabenMonat[monat];
+    localStorage.setItem("ausgabenMonat", JSON.stringify(ausgabenMonat));
+    populateMonthSelect();
+    updateDisplay();
+  }
+}
+</script>
+</body>
+</html>
